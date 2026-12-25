@@ -1,6 +1,6 @@
 Package: sssUtils
 Title: Utilities for Self-Sufficiency Standard (SSS) Projects
-Version: 0.0.0.9003
+Version: 0.0.0.9004
 Authors@R:
     person("Lisa", "Manzer", email = "lmanzer@uw.edu", role = c("aut", "cre"))
 Description: Provides utility functions for common data and code workflows in
