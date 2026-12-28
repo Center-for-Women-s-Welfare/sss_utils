@@ -189,14 +189,14 @@ get_inflation_factor <- function(data_point_name,
                                  on_missing_target = c("ask", "latest", "error"),
                                  prompt_fn = readline) {
   on_missing_target <- match.arg(on_missing_target)
-  
+
   # ---- validate target ----
   target_fields <- c("year", "month", "month_abb", "label", "iso", "key")
   if (!is.list(target) || !all(target_fields %in% names(target))) {
     stop("`target` must be the output of parse_inflation_target().",
          call. = FALSE)
   }
-  
+
   required_columns <- c("series_id", "year", "period", "value")
   if (!all(required_columns %in% names(inflation_df))) {
     stop("`inflation_df` must contain: ",
@@ -208,7 +208,7 @@ get_inflation_factor <- function(data_point_name,
   if (!all(c("dataset_name", "series_id", "effective_date") %in% names(meta_df))) {
     stop("`meta_df` is missing required columns.", call. = FALSE)
   }
-  
+
   # --- Look up metadata ---
   meta_row <- meta_df[!is.na(meta_df$dataset_name) &
                         meta_df$dataset_name == data_point_name, , drop = FALSE]
@@ -216,12 +216,12 @@ get_inflation_factor <- function(data_point_name,
     stop("Expected exactly one metadata row for '", data_point_name,
          "'; found ", nrow(meta_row), ".", call. = FALSE)
   }
-  
+
   series_id_val <- as.character(meta_row$series_id[[1]])
   if (is.na(series_id_val) || !nzchar(trimws(series_id_val))) {
     stop("Missing series ID for '", data_point_name, "'.", call. = FALSE)
   }
-  
+
   series_data <- inflation_df[
     !is.na(inflation_df$series_id) &
       inflation_df$series_id == series_id_val,
@@ -231,7 +231,7 @@ get_inflation_factor <- function(data_point_name,
   if (nrow(series_data) == 0L) {
     stop("No data found for series ", series_id_val, ".", call. = FALSE)
   }
-  
+
   year_num <- suppressWarnings(as.numeric(as.character(series_data$year)))
   if (anyNA(year_num) || any(!is.finite(year_num)) ||
       any(year_num != floor(year_num))) {
@@ -245,13 +245,13 @@ get_inflation_factor <- function(data_point_name,
   if (anyDuplicated(series_data[c("series_id", "year", "period")])) {
     stop("Duplicate observations in series ", series_id_val, ".", call. = FALSE)
   }
-  
+
   # This function targets months, not quarters or half-year averages.
   if (!any(grepl("^M(0[1-9]|1[0-2])$", series_data$period))) {
     stop("Series ", series_id_val,
          " has no monthly observations; use a monthly series.", call. = FALSE)
   }
-  
+
   # ---- Determine base CPI period ----
   if (data_point_name != "child care") {
     base_year_raw <- meta_row$effective_date[[1]]
@@ -266,7 +266,7 @@ get_inflation_factor <- function(data_point_name,
     if (!all(child_columns %in% names(child_care_inflation_df))) {
       stop("`child_care_inflation_df` is missing required columns.", call. = FALSE)
     }
-    
+
     child_rows <- child_care_inflation_df[
       !is.na(child_care_inflation_df$state_name) &
         tolower(child_care_inflation_df$state_name) == tolower(state_name),
@@ -283,7 +283,7 @@ get_inflation_factor <- function(data_point_name,
       stop("Expected one child care base row for ", state_name, ".",
            call. = FALSE)
     }
-    
+
     base_year_raw <- child_rows$base_cpi_year[[1]]
     base_month_raw <- as.character(child_rows$base_cpi_month[[1]])
     if (is.na(base_year_raw) || !nzchar(trimws(as.character(base_year_raw))) ||
@@ -293,7 +293,7 @@ get_inflation_factor <- function(data_point_name,
         "sss_child_care_base_missing"
       )
     }
-    
+
     base_month_text <- tolower(trimws(base_month_raw))
     if (base_month_text == "sept") base_month_text <- "sep"
     base_month <- match(base_month_text, tolower(month.name))
@@ -306,14 +306,14 @@ get_inflation_factor <- function(data_point_name,
     base_period <- month.abb[base_month]
     base_code <- sprintf("M%02d", base_month)
   }
-  
+
   base_year <- suppressWarnings(as.numeric(as.character(base_year_raw)))
   if (length(base_year) != 1L || is.na(base_year) ||
       !is.finite(base_year) || base_year != floor(base_year)) {
     stop("Invalid base year for '", data_point_name, "'.", call. = FALSE)
   }
   base_year <- as.integer(base_year)
-  
+
   base_row <- series_data[
     series_data$year == base_year & series_data$period == base_code,
     ,
@@ -325,10 +325,10 @@ get_inflation_factor <- function(data_point_name,
          "' (series ", series_id_val, ", ", base_period, " ", base_year, ").",
          call. = FALSE)
   }
-  
+
   # ----  Get base CPI ----
   base_cpi <- base_row$value[[1]]
-  
+
   # --- Collect available monthly CPI for targeting ---
   monthly <- grepl("^M(0[1-9]|1[0-2])$", series_data$period)
   available_months <- series_data[
@@ -341,7 +341,7 @@ get_inflation_factor <- function(data_point_name,
     stop("No valid monthly observations for series ", series_id_val, ".",
          call. = FALSE)
   }
-  
+
   available_months$period_num <- as.integer(
     substring(available_months$period, 2L)
   )
@@ -352,16 +352,16 @@ get_inflation_factor <- function(data_point_name,
   available_months <- available_months[
     order(available_months$key), , drop = FALSE
   ]
-  
+
   latest_row <- available_months[nrow(available_months), , drop = FALSE]
   latest_label <- sprintf("%s %d", latest_row$period, latest_row$year)
-  
+
   # --- Choose target row ---
   target_row <- available_months[
     available_months$key == target$key, , drop = FALSE
   ]
   fell_back <- FALSE
-  
+
   if (nrow(target_row) == 0L) {
     prior <- available_months[
       available_months$key < target$key, , drop = FALSE
@@ -373,10 +373,10 @@ get_inflation_factor <- function(data_point_name,
         "sss_inflation_target_unavailable"
       )
     }
-    
+
     proposed <- prior[nrow(prior), , drop = FALSE]
     proposed_label <- sprintf("%s %d", proposed$period, proposed$year)
-    
+
     if (on_missing_target == "error") {
       sss_abort(
         paste0("No index data for ", target$label, " for '", data_point_name,
@@ -403,9 +403,9 @@ get_inflation_factor <- function(data_point_name,
     }
     fell_back <- TRUE
   }
-  
+
   target_cpi <- target_row$value[[1]]
-  
+
   # --- Calculate and return inflation factor ---
   inflation_factor <- target_cpi / base_cpi
   # optional sanity warning retained
@@ -415,7 +415,7 @@ get_inflation_factor <- function(data_point_name,
             " (<= 1), indicating deflation or no change. Verify source data.",
             call. = FALSE)
   }
-  
+
   # attach metadata for logging/auditing
   attr(inflation_factor, "requested_target") <- target$label
   attr(inflation_factor, "used_target") <- sprintf(
@@ -429,7 +429,7 @@ get_inflation_factor <- function(data_point_name,
   attr(inflation_factor, "base_year") <- base_year
   attr(inflation_factor, "base_cpi") <- base_cpi
   attr(inflation_factor, "target_cpi") <- target_cpi
-  
+
   inflation_factor
 }
 
